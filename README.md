@@ -1,6 +1,6 @@
 # Cozinhe • Despensa doméstica
 
-Projeto de faculdade em Python e Streamlit para acompanhar validades e escolher o que preparar. Versão piloto para uma casa, com demonstração independente e oito receitas para duas pessoas.
+Projeto de faculdade em Python e Streamlit para acompanhar validades e escolher o que preparar. Versão piloto para uma casa, com demonstração independente e 1.010 opções para duas pessoas.
 
 ## Executar
 
@@ -32,6 +32,12 @@ Em **Minha casa**, gere um convite válido por 24 horas para uma única utiliza�
 
 Na migração, selecione **Código antigo** em **Minha casa**. A primeira pessoa a informar o código assume a despensa, se o banco local foi preservado. Depois disso, use convites.
 
+## Biblioteca local
+
+O catálogo reúne 8 receitas originais, 12 regionais e 990 variações de 33 preparos. Cada preparo é combinado com seis ingredientes principais e cinco complementos do seu grupo. Os tempos são estimativas. As combinações não foram todas testadas na cozinha.
+
+Em **Receitas → Catálogo**, pesquise pelo nome ou ingrediente, escolha uma das dez categorias e limite o tempo de preparo. A ordenação por despensa compara unidades e quantidades dos produtos dentro da validade. A simulação detalhada de consumo roda apenas para os oito resultados da página. Os testes conferem a baixa integral das 1.010 opções com os respectivos ingredientes.
+
 ## Consultar receitas sem API
 
 Abra **Receitas → Consultar ChatGPT ou Google**. Confira os ingredientes válidos. No ChatGPT, copie o pedido ou baixe o TXT para anexá-lo manualmente em uma conversa. A resposta fica no ChatGPT. A busca no Google inclui apenas os nomes selecionados. O catálogo local continua funcionando independentemente desses serviços.
@@ -52,7 +58,8 @@ A versão é um piloto. Para abertura comercial, planeje verificação de e-mail
 
 - `app_cozinhe.py` contém as telas e a navegação.
 - `despensa.py` contém validações, simulação de consumo e planilhas.
-- `receitas.py` contém o catálogo local.
+- `receitas.py` contém as oito receitas originais.
+- `catalogo.py` reúne os preparos, as variações, pratos regionais e a busca.
 - `contas.py` administra usuários, vínculo e convites.
 - `banco.py` controla a persistência por casa e as edições concorrentes.
 - `test_cozinhe.py` usa dados temporários para não afetar o estoque real.

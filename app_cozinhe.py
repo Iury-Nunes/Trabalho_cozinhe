@@ -21,7 +21,7 @@ from despensa import (
     quantidade,
     situacao,
 )
-from receitas import RECEITAS
+from catalogo import CATALOGO, CATEGORIAS, pesquisar
 
 st.set_page_config(page_title="Cozinhe • Minha cozinha", page_icon=":material/skillet:")
 s = st.session_state
@@ -335,9 +335,7 @@ def estoque():
 
 def receitas():
     st.subheader("O que cozinhar hoje?")
-    st.caption(
-        "Para duas pessoas • Vencidos ficam de fora. Use os nomes e unidades indicados. Água e temperos básicos não entram na conta."
-    )
+
     origem = st.radio(
         "Receitas",
         ["Catálogo", "Consultar ChatGPT ou Google"],
@@ -347,32 +345,59 @@ def receitas():
     if origem != "Catálogo":
         consulta()
         return
+    st.caption(
+        "2 porções • Tempos estimados. Produtos vencidos ficam de fora. Água e temperos básicos não entram na conta. Use os nomes e unidades indicados."
+    )
+    busca = st.text_input(
+        "Buscar no catálogo", placeholder="Ex.: frango, banana ou sopa paraguaia"
+    )
+    a, b = st.columns(2)
+    categoria = a.selectbox("Categoria", ["Todas", *CATEGORIAS])
+    tempos = {
+        "Sem limite": 999,
+        "Até 15 min": 15,
+        "Até 20 min": 20,
+        "Até 30 min": 30,
+        "Até 45 min": 45,
+        "Até 1 hora": 60,
+    }
+    limite = b.selectbox("Tempo de preparo", list(tempos))
     apenas = st.checkbox("Só receitas com tudo disponível")
-    planos = []
-    for titulo, tempo, ingredientes, modo in RECEITAS:
-        resto, faltas, usados = planejar(itens, ingredientes, hoje)
-        urgentes = sum(dias(i, hoje) <= 7 for i, _, _ in usados)
-        planos.append(
-            (
-                len(faltas),
-                -urgentes,
-                titulo,
-                tempo,
-                ingredientes,
-                modo,
-                resto,
-                faltas,
-                usados,
-            )
+    ordem = st.selectbox("Ordenar por", ["Despensa", "Mais rápidas", "A a Z"])
+    if ordem == "Despensa":
+        st.caption(
+            "Primeiro as receitas com maior proporção de ingredientes disponíveis. Em caso de empate, priorizamos os alimentos que vencem em até 7 dias."
         )
-    if apenas and all(p[0] for p in planos):
-        st.info("Ainda faltam ingredientes. Desmarque o filtro para ver o que comprar.")
-    for _, _, titulo, tempo, ingredientes, modo, resto, faltas, usados in sorted(
-        planos
-    ):
-        if apenas and faltas:
-            continue
+    resultados = pesquisar(itens, hoje, busca, categoria, tempos[limite], apenas, ordem)
+    total = len(resultados)
+    st.write(f"**{total} de {len(CATALOGO)} receitas**")
+    if not resultados:
+        st.info(
+            "Nenhuma receita com esses filtros. Experimente ampliar o tempo ou conferir outras categorias."
+        )
+        return
+    por_pagina = 8
+    paginas = (total + por_pagina - 1) // por_pagina
+    filtros = (busca, categoria, limite, apenas, ordem, s.versao)
+    if s.get("ultimos_filtros") != filtros:
+        s.ultimos_filtros = filtros
+        s.pagina_receitas = 1
+    if paginas > 1:
+        pagina = st.number_input(
+            f"Página de 1 a {paginas}",
+            min_value=1,
+            max_value=paginas,
+            step=1,
+            key="pagina_receitas",
+        )
+    else:
+        pagina = 1
+    inicio = (pagina - 1) * por_pagina
+    for receita in resultados[inicio : inicio + por_pagina]:
+        titulo, tempo, ingredientes, modo = receita[:4]
+        resto, faltas, usados = planejar(itens, ingredientes, hoje)
         with st.container(border=True):
+            st.caption("  ·  ".join(receita.categorias))
             st.subheader(titulo)
             st.caption(
                 f"{tempo} min • {len(ingredientes) - len(faltas)} de {len(ingredientes)} ingredientes completos"
@@ -381,7 +406,7 @@ def receitas():
                 " · ".join(f"{n} ({quantidade(q, u)})" for n, q, u in ingredientes)
             )
             with st.expander("Modo de preparo"):
-                st.write(modo)
+                st.markdown(modo)
             if faltas:
                 lista = [f"{n} — {quantidade(q, u)}" for n, q, u in faltas]
                 st.write("Falta comprar: " + ", ".join(lista))
