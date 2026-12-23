@@ -2,6 +2,7 @@
 
 from datetime import date, datetime
 from io import BytesIO
+from functools import lru_cache
 from math import isfinite
 from unicodedata import normalize
 from uuid import uuid4
@@ -24,6 +25,28 @@ BASE = {
 def chave(nome):
     texto = normalize("NFD", nome.casefold())
     return "".join(c for c in texto if not 768 <= ord(c) <= 879)
+
+
+@lru_cache(maxsize=1024)
+def normalizar(nome):
+    texto = chave(nome).strip()
+    return {
+        "ovos": "ovo",
+        "tomates": "tomate",
+        "bananas": "banana",
+        "batatas": "batata",
+        "cenouras": "cenoura",
+        "paes": "pao",
+        "cebolas": "cebola",
+        "morangos": "morango",
+        "macas": "maca",
+        "mangas": "manga",
+        "peras": "pera",
+        "abobrinhas": "abobrinha",
+        "berinjelas": "berinjela",
+        "cogumelos": "cogumelo",
+        "mussarela": "mucarela",
+    }.get(texto, texto)
 
 
 def limpar(nome):
@@ -94,7 +117,11 @@ def planejar(itens, ingredientes, hoje):
         falta = qtd
         for i in restante:
             base, fator = BASE[i["unidade"]]
-            if dias(i, hoje) < 0 or base != un or chave(i["nome"]) != chave(nome):
+            if (
+                dias(i, hoje) < 0
+                or base != un
+                or normalizar(i["nome"]) != normalizar(nome)
+            ):
                 continue
             retirar = min(falta, round(i["qtd"] * fator, 3))
             if retirar:
