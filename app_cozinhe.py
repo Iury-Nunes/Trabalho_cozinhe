@@ -4,6 +4,17 @@ from zoneinfo import ZoneInfo
 
 import streamlit as st
 
+from importlib import reload
+
+import catalogo
+import despensa
+
+# Na atualização sem reinício, o Streamlit pode manter a busca antiga em memória.
+# Recarregar só nessa transição, respeitando a ordem das dependências.
+if not hasattr(catalogo, "cozinha"):
+    reload(despensa)
+    reload(catalogo)
+
 import banco
 import contas
 from despensa import pedido_chatgpt
