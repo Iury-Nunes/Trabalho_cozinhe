@@ -1,6 +1,6 @@
 # Cozinhe • Despensa doméstica
 
-Projeto de faculdade em Python e Streamlit para acompanhar validades e escolher o que preparar. Versão piloto para uma casa, com demonstração independente e 1.010 opções para duas pessoas.
+Projeto de faculdade em Python e Streamlit para acompanhar validades e escolher o que preparar. Versão piloto para uma casa, com demonstração independente e 1.500 opções para duas pessoas.
 
 ## Executar
 
@@ -34,9 +34,11 @@ Na migração, selecione **Código antigo** em **Minha casa**. A primeira pessoa
 
 ## Biblioteca local
 
-O catálogo reúne 8 receitas originais, 12 regionais e 990 variações de 33 preparos. Cada preparo é combinado com seis ingredientes principais e cinco complementos do seu grupo. Os tempos são estimativas. As combinações não foram todas testadas na cozinha.
+O catálogo reúne 8 receitas originais, 12 regionais, 70 da cozinha do dia a dia e 1.410 variações de 47 preparos. Cada preparo é combinado com seis ingredientes principais e cinco complementos do seu grupo. Os tempos são estimativas. As combinações não foram todas testadas na cozinha.
 
-Em **Receitas → Catálogo**, pesquise pelo nome ou ingrediente, escolha uma das dez categorias e limite o tempo de preparo. A ordenação por despensa compara unidades e quantidades dos produtos dentro da validade. A simulação detalhada de consumo roda apenas para os oito resultados da página. Os testes conferem a baixa integral das 1.010 opções com os respectivos ingredientes.
+Em **Receitas → Catálogo**, pesquise pelo nome ou ingrediente, escolha uma das 21 categorias e limite o tempo de preparo. A ordenação por despensa compara unidades e quantidades dos produtos dentro da validade. A simulação detalhada de consumo roda apenas para os oito resultados da página. Os testes conferem a baixa integral das 1.500 opções com os respectivos ingredientes.
+
+Use **Mais filtros** para limitar o número de ingredientes em falta, buscar pratos de até quatro ingredientes ou excluir termos da lista. As exclusões não verificam alérgenos. O arquivo `cozinha.csv` guarda receitas individuais, com uma linha por prato e ingredientes no formato quantidade, unidade e nome.
 
 ## Consultar receitas sem API
 
