@@ -5,6 +5,8 @@ from zoneinfo import ZoneInfo
 import streamlit as st
 
 import banco
+import contas
+from despensa import pedido_chatgpt
 from despensa import (
     LOCAIS,
     UNIDADES,
@@ -62,39 +64,70 @@ def recarregar():
     st.rerun()
 
 
+def google_disponivel():
+    try:
+        auth = st.secrets.get("auth", {})
+    except FileNotFoundError:
+        return False
+    return bool(
+        auth.get("cookie_secret")
+        and auth.get("redirect_uri")
+        and auth.get("google", {}).get("client_id")
+        and auth["google"].get("client_secret")
+    )
+
+
+def abrir_conta(usuario, casa=None, via_google=False):
+    lista = contas.casas(usuario)
+    if not lista:
+        st.error("Conta indisponível. Entre novamente.")
+        st.stop()
+    casa = casa or next(reversed(lista))
+    s.clear()
+    s.usuario = usuario
+    s.via_google = via_google
+    s.casa = casa
+    s.versao, s.dados = banco.ler(casa)
+    st.rerun()
+
+
 def inicio():
     st.title("Cozinhe")
-    st.subheader("O que dá para fazer com o que você tem?")
-    st.write(
-        "Organize a despensa, aproveite os alimentos que vencem primeiro e descubra receitas para dois."
-    )
+    st.subheader("Sua despensa, suas receitas")
+    if google_disponivel():
+        if st.user.is_logged_in:
+            abrir_conta(contas.google(st.user.sub), via_google=True)
+        if st.button("Continuar com Google"):
+            st.login("google")
     with st.container(border=True):
-        if "codigo_novo" in s:
-            st.warning(
-                "Guarde este código. Quem tiver acesso a ele pode ver e alterar sua despensa. Não há recuperação de código."
-            )
-            st.code(s.codigo_novo, language=None)
-            if st.button("Guardei o código • Abrir despensa", type="primary"):
-                casa = banco.identificar(s.codigo_novo)
-                entrar(casa, banco.ler(casa))
-            return
-        with st.form("entrar"):
-            codigo = st.text_input("Código da casa", type="password")
-            if st.form_submit_button("Entrar", type="primary"):
-                casa = banco.identificar(codigo)
-                registro = banco.ler(casa)
-                if registro:
-                    entrar(casa, registro)
-                st.error("Código não encontrado. Confira e tente novamente.")
-        a, b = st.columns(2)
-        if a.button(
-            "Criar minha despensa", icon=":material/add_home:", use_container_width=True
-        ):
-            s.codigo_novo = banco.criar()
-            st.rerun()
-        if b.button(
-            "Explorar com exemplos", icon=":material/skillet:", use_container_width=True
-        ):
+        modo = st.radio(
+            "Acesso",
+            ["Entrar", "Criar conta"],
+            horizontal=True,
+            label_visibility="collapsed",
+        )
+        cadastro = modo == "Criar conta"
+        with st.form(modo, clear_on_submit=True):
+            email = st.text_input("E-mail", max_chars=254)
+            senha = st.text_input("Senha", type="password", max_chars=128)
+            if cadastro:
+                confirmar = st.text_input(
+                    "Confirmar senha", type="password", max_chars=128
+                )
+                st.caption(
+                    "Use 12 a 128 caracteres e uma senha exclusiva. O e-mail serve como identificador, sem verificação ou recuperação por e-mail."
+                )
+            if st.form_submit_button(modo, type="primary"):
+                try:
+                    if cadastro and senha != confirmar:
+                        raise ValueError("As senhas precisam ser iguais.")
+                    abrir_conta(contas.autenticar(email, senha, cadastro))
+                except ValueError as erro:
+                    st.error(str(erro))
+        st.caption(
+            "Tem um convite ou código antigo? Crie sua conta e abra Minha casa para vinculá-lo."
+        )
+        if st.button("Explorar com exemplos", icon=":material/skillet:"):
             exemplo = [
                 lote(n, q, u, hoje + timedelta(days=d), l)
                 for n, q, u, d, l in [
@@ -109,6 +142,94 @@ def inicio():
             entrar("demo", (0, {"itens": exemplo, "compras": {}}))
     st.caption(
         "Versão de teste • Dados no servidor local. Faça backups em Excel, pois uma reinicialização da hospedagem pode apagar os dados."
+    )
+
+
+def compartilhar():
+    with st.expander("Minha casa • Despensas e convites"):
+        lista = contas.casas(s.usuario)
+        for j, (casa, dono) in enumerate(lista.items(), 1):
+            nome = f"Despensa {j} · " + ("Responsável" if dono else "Convidado")
+            if casa == s.casa:
+                st.text(nome + " • Atual")
+            elif st.button("Abrir " + nome, key=f"casa{j}"):
+                abrir_conta(s.usuario, casa, s.via_google)
+        if lista.get(s.casa):
+            st.caption(
+                "O convidado poderá ver e alterar o estoque e as compras. Cada convite vale 24 horas e só pode ser usado uma vez. Gerar outro cancela o anterior."
+            )
+            if st.button("Gerar convite"):
+                s.convite = contas.convidar(s.usuario, s.casa)
+            if s.get("convite"):
+                st.code(s.convite, language=None)
+            if st.button("Cancelar convite pendente"):
+                contas.convidar(s.usuario, s.casa, True)
+                s.pop("convite", None)
+                st.rerun()
+        with st.form("vincular", clear_on_submit=True):
+            tipo = st.radio("Vincular outra despensa", ["Convite", "Código antigo"])
+            st.caption(
+                "O primeiro a vincular o código antigo assume a despensa. Depois, os demais entram por convite. O estoque precisa ainda existir no servidor."
+            )
+            codigo = st.text_input("Código recebido", type="password", max_chars=128)
+            if st.form_submit_button("Vincular despensa"):
+                try:
+                    casa = contas.vincular(s.usuario, codigo, tipo == "Código antigo")
+                    abrir_conta(s.usuario, casa, s.via_google)
+                except ValueError as erro:
+                    st.error(str(erro))
+
+
+def consulta():
+    disponiveis = sorted({i["nome"] for i in itens if dias(i, hoje) >= 0})
+    if not disponiveis:
+        st.info("Cadastre produtos dentro da validade para consultar receitas.")
+        return
+    fontes = st.radio("Onde pesquisar?", ["ChatGPT", "Google"], horizontal=True)
+    sel = st.multiselect(
+        "Ingredientes",
+        disponiveis,
+        default=disponiveis,
+        key="ingredientes" + str(s.versao),
+    )
+    if not sel:
+        st.info("Escolha ao menos um ingrediente.")
+        return
+    if fontes == "Google":
+        st.link_button(
+            "Pesquisar no Google",
+            "https://www.google.com/search?q=" + quote("receita com " + ", ".join(sel)),
+        )
+        return
+    a, b = st.columns(2)
+    pessoas = a.number_input("Pessoas", 1, 20, 2)
+    minutos = b.selectbox("Tempo máximo (min)", [15, 20, 30, 45, 60, 90], index=2)
+    objetivo = st.selectbox(
+        "Preferência",
+        [
+            "Usar só o que tenho",
+            "Gastar pouco",
+            "Preparar um almoço",
+            "Preparar um jantar",
+            "Fazer um lanche",
+        ],
+    )
+    pedido = pedido_chatgpt(
+        [i for i in itens if i["nome"] in sel], hoje, pessoas, minutos, objetivo
+    )
+    st.write(
+        "Confira o pedido e copie o texto ou baixe o arquivo. Abra o ChatGPT na sua conta, cole o texto ou anexe o arquivo e envie."
+    )
+    st.code(pedido, language=None, wrap_lines=True)
+    st.download_button(
+        "Baixar pedido com estoque",
+        pedido.encode(),
+        "Cozinhe_receitas.txt",
+        "text/plain",
+    )
+    st.link_button("Abrir ChatGPT", "https://chatgpt.com/")
+    st.caption(
+        "A resposta aparece no ChatGPT. O Cozinhe não envia o arquivo automaticamente nem acessa sua conta."
     )
 
 
@@ -217,6 +338,15 @@ def receitas():
     st.caption(
         "Para duas pessoas • Vencidos ficam de fora. Use os nomes e unidades indicados. Água e temperos básicos não entram na conta."
     )
+    origem = st.radio(
+        "Receitas",
+        ["Catálogo", "Consultar ChatGPT ou Google"],
+        horizontal=True,
+        label_visibility="collapsed",
+    )
+    if origem != "Catálogo":
+        consulta()
+        return
     apenas = st.checkbox("Só receitas com tudo disponível")
     planos = []
     for titulo, tempo, ingredientes, modo in RECEITAS:
@@ -269,13 +399,6 @@ def receitas():
                     if st.button("Confirmar consumo", key="usar" + titulo):
                         s.dados["itens"] = resto
                         gravar("Ingredientes descontados da despensa.")
-    opcoes = sorted({i["nome"] for i in itens if dias(i, hoje) >= 0})
-    sel = st.multiselect("Pesquisar outras receitas com", opcoes)
-    if sel:
-        st.link_button(
-            "Pesquisar no Google",
-            "https://www.google.com/search?q=" + quote("receita com " + ", ".join(sel)),
-        )
 
 
 def lista_compras():
@@ -351,19 +474,26 @@ if "casa" not in s:
     inicio()
     st.stop()
 
+if s.casa != "demo" and ("usuario" not in s or s.casa not in contas.casas(s.usuario)):
+    s.clear()
+    st.rerun()
 itens, compras = s.dados["itens"], s.dados["compras"]
 a, b = st.columns([3, 1])
 a.title("Cozinhe")
 if b.button("Sair"):
+    google = s.get("via_google", False)
     s.clear()
+    if google:
+        st.logout()
     st.rerun()
 if s.casa == "demo":
     st.info("Demonstração • Ao sair, os exemplos serão descartados.")
 else:
+    compartilhar()
     if st.button("Atualizar dados da casa", icon=":material/refresh:"):
         recarregar()
     st.caption(
-        "Guarde o código da casa e baixe backups regularmente. O armazenamento local pode ser temporário."
+        "Baixe backups regularmente. Contas e estoques podem ser perdidos se o servidor for recriado."
     )
 a, b, c = st.columns(3)
 a.metric("Lotes", len(itens))

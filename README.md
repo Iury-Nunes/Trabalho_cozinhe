@@ -26,9 +26,19 @@ python -m unittest -v
 
 ## Uso em casa
 
-Crie uma despensa e guarde o código antes de abrir. Para compartilhar, digite o mesmo código no outro aparelho conectado à mesma instância. Ele concede acesso completo e não há recuperação. Use **Atualizar dados da casa** para consultar alterações de outra sessão. Se houver conflito, a gravação antiga será recusada e os dados recarregados.
+Escolha **Criar conta** e informe e-mail e senha exclusiva com pelo menos 12 caracteres. O e-mail funciona como identificador local. Ainda não há validação de titularidade nem recuperação por e-mail. Cada cadastro começa com uma despensa pessoal.
 
-Use nomes como Ovo, Tomate e Banana no singular. A comparação ignora acentos e maiúsculas. Convertemos kg em g e L em ml. Não inferimos peso por unidade. A receita usa primeiro os lotes que vencem antes, considerando a data de Campo Grande. Verifique as condições dos alimentos antes do preparo.
+Em **Minha casa**, gere um convite válido por 24 horas para uma única utilização. Quem aceitar pode consultar e alterar estoque e compras. O convite seguinte invalida o anterior. Os membros podem alternar entre as despensas. Ao entrar, a última despensa vinculada abre primeiro. Use **Atualizar dados da casa** para carregar alterações de outro aparelho.
+
+Na migração, selecione **Código antigo** em **Minha casa**. A primeira pessoa a informar o código assume a despensa, se o banco local foi preservado. Depois disso, use convites.
+
+## Consultar receitas sem API
+
+Abra **Receitas → Consultar ChatGPT ou Google**. Confira os ingredientes válidos. No ChatGPT, copie o pedido ou baixe o TXT para anexá-lo manualmente em uma conversa. A resposta fica no ChatGPT. A busca no Google inclui apenas os nomes selecionados. O catálogo local continua funcionando independentemente desses serviços.
+
+## Login Google opcional
+
+A pesquisa no Google já funciona sem configuração. Para o login OIDC, instale a dependência opcional Authlib compatível com a versão do Streamlit e configure o cliente web no Google. Cadastre o endereço HTTPS do app terminado em /oauth2callback. Nas configurações privadas do Streamlit, informe redirect_uri e cookie_secret em [auth] e client_id, client_secret e server_metadata_url em [auth.google]. Use https://accounts.google.com/.well-known/openid-configuration como metadados. Nunca grave segredos no Git. O login Google é independente das contas locais. Faça backup antes de atualizar as dependências na hospedagem.
 
 ## Dados e implantação
 
@@ -36,12 +46,13 @@ O SQLite usa `cozinhe.sqlite3` por padrão. Configure `COZINHE_DB` para um camin
 
 **Antes de trocar a versão em produção**, preserve o arquivo original `estoque_produtos.xlsx` se disponível. A nova versão não importa automaticamente o estoque compartilhado. Em **Backup**, restaure a planilha em uma casa nova. A coluna antiga `valdade` é aceita. Se faltarem unidade e local, os padrões são un e Armário. A restauração substitui estoque e compras após confirmação. Use arquivos confiáveis com até 2 MB e 2.000 linhas por aba.
 
-A versão é um piloto. Para abertura comercial, planeje autenticação individual, controle de participantes e revogação, limites de uso e armazenamento persistente com backups automáticos. Não há cobrança, IA ou notificações em segundo plano.
+A versão é um piloto. Para abertura comercial, planeje verificação de e-mail, recuperação de senha, controle de participantes e revogação, limites de uso e armazenamento persistente com backups automáticos. Não há cobrança, IA ou notificações em segundo plano.
 
 ## Organização
 
 - `app_cozinhe.py` contém as telas e a navegação.
 - `despensa.py` contém validações, simulação de consumo e planilhas.
 - `receitas.py` contém o catálogo local.
+- `contas.py` administra usuários, vínculo e convites.
 - `banco.py` controla a persistência por casa e as edições concorrentes.
 - `test_cozinhe.py` usa dados temporários para não afetar o estoque real.
