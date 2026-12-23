@@ -349,7 +349,8 @@ def receitas():
         "2 porções • Tempos estimados. Produtos vencidos ficam de fora. Água e temperos básicos não entram na conta. Use os nomes e unidades indicados."
     )
     busca = st.text_input(
-        "Buscar no catálogo", placeholder="Ex.: frango, banana ou sopa paraguaia"
+        "Buscar no catálogo",
+        placeholder="Ex.: estrogonofe de frango ou bolo de cenoura",
     )
     a, b = st.columns(2)
     categoria = a.selectbox("Categoria", ["Todas", *CATEGORIAS])
@@ -363,12 +364,39 @@ def receitas():
     }
     limite = b.selectbox("Tempo de preparo", list(tempos))
     apenas = st.checkbox("Só receitas com tudo disponível")
+    with st.expander("Mais filtros • Compras e preferências"):
+        limite_faltas = st.selectbox(
+            "Ingredientes que faltam",
+            ["Sem limite", "Falta no máximo 1", "Faltam no máximo 2"],
+            disabled=apenas,
+        )
+        max_faltas = (
+            None if apenas or limite_faltas == "Sem limite" else int(limite_faltas[-1])
+        )
+        poucos = st.toggle("Até 4 ingredientes")
+        excluir = st.text_input(
+            "Excluir ingredientes", placeholder="Ex.: cebola, cogumelo"
+        )
+        st.caption(
+            "Separe por vírgulas. O filtro considera os nomes listados e não verifica a composição dos produtos ou alérgenos."
+        )
     ordem = st.selectbox("Ordenar por", ["Despensa", "Mais rápidas", "A a Z"])
     if ordem == "Despensa":
         st.caption(
             "Primeiro as receitas com maior proporção de ingredientes disponíveis. Em caso de empate, priorizamos os alimentos que vencem em até 7 dias."
         )
-    resultados = pesquisar(itens, hoje, busca, categoria, tempos[limite], apenas, ordem)
+    resultados = pesquisar(
+        itens,
+        hoje,
+        busca,
+        categoria,
+        tempos[limite],
+        apenas,
+        ordem,
+        max_faltas,
+        excluir,
+        poucos,
+    )
     total = len(resultados)
     st.write(f"**{total} de {len(CATALOGO)} receitas**")
     if not resultados:
@@ -378,7 +406,17 @@ def receitas():
         return
     por_pagina = 8
     paginas = (total + por_pagina - 1) // por_pagina
-    filtros = (busca, categoria, limite, apenas, ordem, s.versao)
+    filtros = (
+        busca,
+        categoria,
+        limite,
+        apenas,
+        ordem,
+        max_faltas,
+        excluir,
+        poucos,
+        s.versao,
+    )
     if s.get("ultimos_filtros") != filtros:
         s.ultimos_filtros = filtros
         s.pagina_receitas = 1

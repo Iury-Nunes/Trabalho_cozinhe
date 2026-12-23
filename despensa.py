@@ -29,8 +29,36 @@ def chave(nome):
 
 @lru_cache(maxsize=1024)
 def normalizar(nome):
-    texto = chave(nome).strip()
+    texto = " ".join(chave(nome).split())
     return {
+        "strogonoff": "estrogonofe",
+        "estrogonoff": "estrogonofe",
+        "strogonofe": "estrogonofe",
+        "file de peito de frango": "peito de frango",
+        "peito de frango cru": "peito de frango",
+        "frango desfiado cozido": "frango cozido",
+        "frango cozido desfiado": "frango cozido",
+        "queijo mussarela": "mucarela",
+        "queijo mucarela": "mucarela",
+        "mozarela": "mucarela",
+        "aipim": "mandioca",
+        "macaxeira": "mandioca",
+        "aipim cozido": "mandioca cozida",
+        "macaxeira cozida": "mandioca cozida",
+        "batata inglesa": "batata",
+        "batatas inglesas": "batata",
+        "pao frances": "pao",
+        "paes franceses": "pao",
+        "ovos de galinha": "ovo",
+        "ovo de galinha": "ovo",
+        "limoes": "limao",
+        "laranjas": "laranja",
+        "salsichas": "salsicha",
+        "pimentoes": "pimentao",
+        "azeite de oliva": "azeite",
+        "oleo de soja": "oleo",
+        "molho de soja": "shoyu",
+        "leite integral": "leite",
         "ovos": "ovo",
         "tomates": "tomate",
         "bananas": "banana",

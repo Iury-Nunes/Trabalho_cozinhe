@@ -9,7 +9,7 @@ HOJE = date(2026, 12, 23)
 
 class Biblioteca(TestCase):
     def test_integridade(self):
-        self.assertGreaterEqual(len(CATALOGO), 1000)
+        self.assertGreaterEqual(len(CATALOGO), 1500)
         self.assertEqual(len({p.titulo for p in CATALOGO}), len(CATALOGO))
         self.assertEqual(
             len({frozenset(p.ingredientes) for p in CATALOGO}), len(CATALOGO)
@@ -55,6 +55,29 @@ class Biblioteca(TestCase):
             set(pratos),
             {p for p in CATALOGO if not planejar(itens, p.ingredientes, HOJE)[1]},
         )
+
+    def test_dia_a_dia(self):
+        pratos = pesquisar([], HOJE, categoria="Cozinha do dia a dia")
+        self.assertEqual(len(pratos), 70)
+        self.assertEqual(
+            pesquisar([], HOJE, "strogonoff de frango")[0].titulo,
+            "Estrogonofe de frango",
+        )
+        self.assertEqual(normalizar("Queijo mussarela"), normalizar("Muçarela"))
+        self.assertNotEqual(normalizar("Frango cozido"), normalizar("Peito de frango"))
+        self.assertTrue(pesquisar([], HOJE, "bolo de cenoura"))
+
+    def test_compras(self):
+        itens = [lote("Ovos", 4, "un", HOJE, "Geladeira")]
+        pratos = pesquisar(itens, HOJE, max_faltas=1, poucos=True)
+        self.assertIn("Ovos mexidos cremosos", [p.titulo for p in pratos])
+        for p in pratos:
+            self.assertLessEqual(len(p.ingredientes), 4)
+            self.assertLessEqual(len(planejar(itens, p.ingredientes, HOJE)[1]), 1)
+        self.assertFalse(
+            pesquisar(itens, HOJE, "ovos mexidos", excluir="cebola, manteiga")
+        )
+        self.assertFalse(pesquisar([], HOJE, "fritada de forno", max_faltas=1))
 
     def test_pagina(self):
         a = AppTest.from_file("app_cozinhe.py").run()

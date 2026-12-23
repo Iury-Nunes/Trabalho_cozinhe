@@ -1,6 +1,9 @@
 """Catálogo local para duas pessoas. Cada base combina apenas com seu grupo."""
 
 from collections import defaultdict
+from csv import DictReader
+from pathlib import Path
+import re
 from typing import NamedTuple
 
 from despensa import BASE, chave, dias, normalizar
@@ -20,7 +23,10 @@ def prato(titulo, minutos, ingredientes, modo, *tags):
     categorias = list(tags)
     if minutos <= 20:
         categorias.append("Até 20 minutos")
-    busca = chave(" ".join([titulo, *(n for n, _, _ in ingredientes)]))
+    termos = [titulo]
+    for n, _, _ in ingredientes:
+        termos.extend([n, normalizar(n)])
+    busca = chave(" ".join(termos))
     return Prato(titulo, minutos, tuple(ingredientes), modo, tuple(categorias), busca)
 
 
@@ -736,6 +742,173 @@ regionais = [
 ]
 
 
+def cozinha():
+    # Cada linha tem uma receita completa. O leitor mantém as mesmas unidades da despensa.
+    with (
+        Path(__file__)
+        .with_name("cozinha.csv")
+        .open(encoding="utf-8", newline="") as arquivo
+    ):
+        for r in DictReader(arquivo, delimiter="|"):
+            ingredientes = []
+            for item in r["ingredientes"].split(";"):
+                qtd, unidade, nome = item.split(" ", 2)
+                ingredientes.append((nome, int(qtd), unidade))
+            yield prato(
+                r["titulo"],
+                int(r["minutos"]),
+                ingredientes,
+                r["preparo"],
+                "Cozinha do dia a dia",
+                *r["categorias"].split(";"),
+            )
+
+
+bases_recheadas.extend(
+    [
+        (
+            "Panqueca gratinada",
+            40,
+            ["Massas", REF],
+            [
+                g("Farinha de trigo", 80),
+                ml("Leite", 150),
+                un("Ovo", 1),
+                ml("Molho de tomate", 130),
+                g("Muçarela", 40),
+            ],
+            "Bata a farinha com o ovo, o leite e sal. Faça quatro discos finos em frigideira antiaderente, cozinhando dos dois lados. Recheie, enrole e coloque em travessa. Cubra com molho e queijo e gratine a 210 °C por 10 minutos.",
+        ),
+        (
+            "Abobrinha recheada",
+            35,
+            [REF, FIT],
+            [un("Abobrinha", 2), g("Parmesão", 30)],
+            "Corte as abobrinhas ao meio no comprimento e retire parte do miolo. Asse as metades a 200 °C por 12 minutos. Pique e refogue a polpa, misture ao recheio e preencha as cavidades. Polvilhe o queijo e asse até amaciar e dourar.",
+        ),
+        (
+            "Empada de liquidificador",
+            40,
+            [LANCHE],
+            [
+                un("Ovo", 1),
+                ml("Leite", 100),
+                ml("Óleo", 25),
+                g("Farinha de trigo", 100),
+                g("Fermento químico", 5),
+            ],
+            "Bata o ovo, o leite, o óleo, sal e a farinha. Incorpore o fermento. Em seis formas pequenas de silicone, alterne massa, recheio escorrido e massa, deixando espaço para crescer. Asse a 180 °C por 25 minutos ou até o centro assar.",
+        ),
+    ]
+)
+bases_quentes.extend(
+    [
+        (
+            "Espaguete",
+            28,
+            ["Massas", REF],
+            [g("Espaguete", 180), g("Parmesão", 25)],
+            "Cozinhe o espaguete em água salgada até ficar al dente. Misture aos legumes com duas colheres da água do cozimento. Enrole os fios com um garfo para servir e finalize com parmesão ralado.",
+        ),
+        (
+            "Risoto",
+            40,
+            [REF],
+            [g("Arroz arbóreo", 150), g("Cebola", 50), g("Manteiga", 20)],
+            "Refogue a cebola na metade da manteiga e toste o arroz por um minuto. Adicione cerca de 600 ml de água quente salgada aos poucos, mexendo até os grãos ficarem al dente. Junte os legumes e finalize fora do fogo com a manteiga restante.",
+        ),
+        (
+            "Fritada de forno",
+            40,
+            [REF],
+            [un("Ovo", 4), g("Muçarela", 50)],
+            "Bata os ovos com sal. Espalhe os legumes em forma antiaderente pequena, despeje os ovos e distribua o queijo. Asse a 190 °C por cerca de 25 minutos, até o centro ficar completamente firme.",
+        ),
+    ]
+)
+bases_frias.extend(
+    [
+        (
+            "Salada de batata",
+            30,
+            ["Saladas", "Acompanhamentos"],
+            [un("Batata", 2), ml("Azeite", 15)],
+            "Cozinhe as batatas em cubos até ficarem macias sem desmanchar. Escorra, deixe amornar e regue com azeite. Envolva delicadamente os grãos temperados e ajuste o sal.",
+        ),
+        (
+            "Barquinhas de alface",
+            15,
+            ["Saladas", LANCHE],
+            [g("Alface", 100), g("Abacate", 100)],
+            "Separe folhas grandes de alface, higienize e seque. Amasse a polpa de abacate com sal. Divida entre as folhas e disponha os grãos bem escorridos por cima. Sirva na hora.",
+        ),
+    ]
+)
+bases_sobras.extend(
+    [
+        (
+            "Sopa de mandioca",
+            25,
+            ["Sopas e caldos", SOBRA],
+            [g("Mandioca cozida", 280), g("Salsa", 8)],
+            "Retire os fios da mandioca e amasse com 500 ml de água morna. Junte ao refogado e cozinhe em fervura branda por dez minutos, mexendo para não grudar. Tempere e finalize com salsa.",
+        ),
+        (
+            "Purê de abóbora gratinado",
+            40,
+            [REF, SOBRA],
+            [g("Abóbora", 420), g("Manteiga", 10), g("Parmesão", 35)],
+            "Cozinhe a abóbora em cubos até amaciar. Escorra bem e amasse com a manteiga e sal. Em uma travessa, cubra o refogado com o purê e o parmesão. Gratine a 220 °C até aquecer o centro e dourar.",
+        ),
+        (
+            "Cuscuz paulista de forma",
+            35,
+            [SOBRA],
+            [
+                g("Farinha de milho flocada", 120),
+                ml("Molho de tomate", 150),
+                ml("Azeite", 10),
+            ],
+            "Acrescente molho e 220 ml de água ao refogado. Ao ferver, junte a farinha aos poucos, mexendo por cerca de cinco minutos até soltar do fundo. Pressione em forma pequena untada com azeite, espere amornar e desenforme.",
+        ),
+    ]
+)
+bases_doces.extend(
+    [
+        (
+            "Crepe doce",
+            20,
+            [DOCE, LANCHE],
+            [
+                un("Ovo", 1),
+                g("Farinha de trigo", 70),
+                ml("Leite", 150),
+                g("Manteiga", 8),
+            ],
+            "Bata ovo, farinha e leite até ficar liso. Passe manteiga na frigideira e cozinhe quatro discos finos dos dois lados. Recheie com a fruta, dobre em triângulos e finalize com a cobertura.",
+        ),
+        (
+            "Pavê de copo",
+            75,
+            [DOCE],
+            [
+                g("Biscoito maisena", 60),
+                g("Creme de leite", 90),
+                g("Leite condensado", 70),
+            ],
+            "Misture creme de leite e leite condensado. Alterne o creme, os biscoitos quebrados e a fruta em dois copos. Leve à geladeira por uma hora para amaciar os biscoitos. Complete com a cobertura na hora de servir.",
+        ),
+        (
+            "Torrada doce",
+            12,
+            [MANHA, LANCHE],
+            [un("Pão de forma", 4), g("Cream cheese", 60)],
+            "Toste as fatias dos dois lados, deixe esfriar um pouco e passe uma camada de cream cheese. Arrume as frutas sobre as torradas e finalize com a cobertura.",
+        ),
+    ]
+)
+
+
 def montar():
     tags = [REF, MANHA, MANHA, LANCHE, MANHA, FIT, ECON, REF]
     for receita, tag in zip(RECEITAS, tags, strict=True):
@@ -744,6 +917,7 @@ def montar():
         yield prato(
             *receita, REG, DOCE if i in (9, 10) else LANCHE if i in (5, 8) else REF
         )
+    yield from cozinha()
     yield from combinar(bases_recheadas, recheios, extras)
     yield from combinar(bases_quentes, legumes, molhos)
     yield from combinar(bases_frias, graos, vinagretes)
@@ -756,7 +930,16 @@ CATEGORIAS = sorted({tag for p in CATALOGO for tag in p.categorias})
 
 
 def pesquisar(
-    itens, hoje, texto="", categoria="Todas", limite=999, apenas=False, ordem="Despensa"
+    itens,
+    hoje,
+    texto="",
+    categoria="Todas",
+    limite=999,
+    apenas=False,
+    ordem="Despensa",
+    max_faltas=None,
+    excluir="",
+    poucos=False,
 ):
     # Indexar uma vez por consulta. Só os pratos visíveis simulam a baixa lote a lote.
     estoque = defaultdict(int)
@@ -770,7 +953,23 @@ def pesquisar(
         estoque[k] += round(i["qtd"] * fator * 1000)
         if prazo <= 7:
             urgentes.add(k)
-    palavras = [normalizar(x) for x in chave(texto).split()]
+    conectivos = {
+        "com",
+        "de",
+        "da",
+        "do",
+        "e",
+        "ao",
+        "a",
+        "o",
+        "para",
+        "receita",
+        "receitas",
+    }
+    palavras = [
+        normalizar(x) for x in re.findall(r"\w+", chave(texto)) if x not in conectivos
+    ]
+    bloqueados = [normalizar(x) for x in excluir.split(",") if x.strip()]
     resultado = []
     repeticoes = defaultdict(int)
     for p in CATALOGO:
@@ -780,12 +979,20 @@ def pesquisar(
             continue
         if not all(x in p.busca for x in palavras):
             continue
+        if poucos and len(p.ingredientes) > 4:
+            continue
+        if bloqueados and any(
+            termo in normalizar(n) for termo in bloqueados for n, _, _ in p.ingredientes
+        ):
+            continue
         completos = perto = 0
         for n, q, u in p.ingredientes:
             k = normalizar(n), u
             completos += estoque.get(k, 0) >= q * 1000
             perto += k in urgentes
-        if apenas and completos < len(p.ingredientes):
+        if (apenas and completos < len(p.ingredientes)) or (
+            max_faltas is not None and len(p.ingredientes) - completos > max_faltas
+        ):
             continue
         # Intercale bases com a mesma cobertura para diversificar a primeira página.
         grupo = (p.titulo.partition(" com ")[0], completos, len(p.ingredientes), perto)
