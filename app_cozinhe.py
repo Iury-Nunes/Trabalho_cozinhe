@@ -1,3 +1,4 @@
+from inspect import signature
 from datetime import date, datetime, timedelta
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
@@ -560,6 +561,63 @@ if b.button("Sair"):
     if google:
         st.logout()
     st.rerun()
+paginas = {
+    "Despensa": estoque,
+    "Receitas": receitas,
+    "Compras": lista_compras,
+    "Backup": backup,
+}
+# O estilo fica restrito à navegação para preservar os demais controles.
+st.html("""
+<style>
+.st-key-navegacao [role="radiogroup"] {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    width: 100%;
+    max-width: none;
+    overflow: visible;
+    border: none;
+    background: transparent;
+}
+.st-key-navegacao [role="radiogroup"] button[role="radio"] {
+    width: 100%;
+    min-width: 0;
+    min-height: 56px;
+    margin: 0;
+    padding: 10px 4px;
+    border: 1.5px solid #76aa93 !important;
+    border-radius: 12px !important;
+    background: #e5f5ec;
+    color: #104d38;
+    box-shadow: 0 2px 3px #153c2712;
+    gap: 7px;
+}
+.st-key-navegacao [role="radio"] p {font-size: 1.05rem; font-weight: 700; color: inherit !important;}
+.st-key-navegacao [role="radio"][aria-checked="false"]:hover {background: #cdebdc; border-color: #126744;}
+.st-key-navegacao [role="radiogroup"] button[aria-checked="true"] {
+    background: #086446 !important;
+    color: white !important;
+    border-color: #064f38 !important;
+    box-shadow: 0 3px 6px #07442b30;
+}
+.st-key-navegacao [role="radio"]:focus-visible {outline: 3px solid #c67403; outline-offset: 2px;}
+@media (max-width: 660px) {
+    .st-key-navegacao [role="radiogroup"] {grid-template-columns: repeat(2, minmax(0, 1fr));gap:8px;}
+    .st-key-navegacao [role="radio"] p {font-size: 1rem;}
+}
+</style>
+""")
+icones = {"Despensa": "kitchen", "Receitas": "menu_book", "Compras": "shopping_cart", "Backup": "cloud_download"}
+
+opcoes_menu = {k: v for k, v in {"width": "stretch", "required": True}.items()
+               if k in signature(st.segmented_control).parameters}
+with st.container(key="navegacao"):
+    pagina = st.segmented_control(
+        "Menu", list(paginas), default="Despensa", label_visibility="collapsed",
+        format_func=lambda nome: f":material/{icones[nome]}: {nome}",
+        **opcoes_menu,
+    )
 if s.casa == "demo":
     st.info("Demonstração • Ao sair, os exemplos serão descartados.")
 else:
@@ -573,13 +631,4 @@ a, b, c = st.columns(3)
 a.metric("Lotes", len(itens))
 b.metric("Vencem em até 7 dias", sum(0 <= dias(i, hoje) <= 7 for i in itens))
 c.metric("Vencidos", sum(dias(i, hoje) < 0 for i in itens))
-paginas = {
-    "Despensa": estoque,
-    "Receitas": receitas,
-    "Compras": lista_compras,
-    "Backup": backup,
-}
-pagina = st.segmented_control(
-    "Menu", list(paginas), default="Despensa", label_visibility="collapsed"
-)
 paginas[pagina or "Despensa"]()
